@@ -1,0 +1,842 @@
+using System;
+using System.Collections.Generic;
+using System.ComponentModel;
+using System.Data;
+using System.Drawing;
+using System.Drawing.Printing;
+using System.Linq;
+using System.Text;
+using System.Threading.Tasks;
+using System.Windows.Forms;
+using System.Windows.Forms.VisualStyles;
+namespace Pacman
+{
+    public partial class Form1 : Form
+    {
+        bool isGameOver;
+        int playerSpeed = 2;
+        private List<PictureBox> ghosts = new List<PictureBox>();
+        private List<Point> ghostDirections = new List<Point>();
+        private int ghostCount = 4; // Количество призраков
+        private int ghost1StartX = 600;
+        private int ghost1StartY = 387;
+        private int ghost2StartX = 900;
+        private int ghost2StartY = 387;
+        private int ghost3StartX = 700;
+        private int ghost3StartY = 387;
+        private int ghost4StartX = 800;
+        private int ghost4StartY = 387;
+        System.Drawing.Image pacmanLeftImage = Properties.Resources.left;
+        System.Drawing.Image pacmanRightImage = Properties.Resources.right;
+        System.Drawing.Image pacmanUpImage = Properties.Resources.up;
+        System.Drawing.Image pacmanDownImage = Properties.Resources.down;
+        private System.Windows.Forms.PictureBox pacmanPictureBox;
+        private System.Drawing.Image currentPacmanImage;
+        private bool isMovingLeft = false;
+        private bool isMovingRight = false;
+        private bool isMovingUp = false;
+        private bool isMovingDown = false;
+        private System.Windows.Forms.Timer gameTimer;
+        private List<Panel> walls = new List<Panel>(); // Список стен
+        private int score = 0;
+        private Point[] ghostPreviousDirections = { new Point(-1, 0), new Point(1, 0), new Point(0, -1), new Point(0, 1) };
+        private Timer ghostMoveTimer;
+        private int ghostSpeed = 3;
+        private Timer delayTimer;
+        bool isGhostCollision = false;
+        private bool gameOver = false;
+        private Form gameOverForm;
+        private Form winForm;
+        private Form mainMenuForm;
+        private bool isSpecialWallVisible = false;
+        private bool[] pointsCollected;
+        public Form1()
+        {
+            InitializeComponent();
+            InitializeGhosts();
+            ShowMainMenu();
+            this.SetStyle(ControlStyles.AllPaintingInWmPaint | ControlStyles.UserPaint | ControlStyles.DoubleBuffer, true);
+            pacmanPictureBox = Pacman;
+            currentPacmanImage = pacmanRightImage; // Начальное изображение - вправо
+            // Инициализация таймера
+            gameTimer = new System.Windows.Forms.Timer();
+            gameTimer.Interval = 10; // Интервал в миллисекундах
+            gameTimer.Tick += GameTimer_Tick;
+            gameTimer.Start();
+            ghostMoveTimer = new Timer();
+            ghostMoveTimer.Interval = 20; // Устанавливаем интервал движения призраков (100 мс)
+            ghostMoveTimer.Tick += GhostMoveTimer_Tick;
+            ghostMoveTimer.Start(); // Начинаем движение призраков
+            delayTimer = new Timer();
+            delayTimer.Interval = 3000; // 1 секунда
+            delayTimer.Tick += DelayTimer_Tick;
+            delayTimer.Start();
+            // Создание стен
+            CreateWall(50, 50, 1430, 20);    // Верхняя стена
+            CreateWall(50, 750, 1430, 20);   // Нижняя стена
+            CreateWall(50, 70, 20, 250);
+            CreateWall(50, 500, 20, 250); // Левая стена
+            CreateWall(1460, 70, 20, 250);
+            CreateWall(1460, 500, 20, 250);// Правая стен
+            // Внутренние стены
+            // вверх и вниз
+            CreateWall(755, 70, 20, 110);
+            CreateWall(50, 360, 200, 20);
+            CreateWall(50, 440, 200, 20);// бок слева
+            CreateWall(50, 320, 200, 20);
+            CreateWall(50, 480, 200, 20);
+            CreateWall(230, 330, 20, 40);
+            CreateWall(230, 460, 20, 40);
+            CreateWall(1280, 360, 200, 20);
+            CreateWall(1280, 440, 200, 20);// бок справа
+            CreateWall(1280, 320, 200, 20);
+            CreateWall(1280, 480, 200, 20);
+            CreateWall(1280, 330, 20, 40);
+            CreateWall(1280, 460, 20, 40);
+            CreateWall(565, 360, 300, 20);
+            CreateWall(800, 360, 160, 20);
+            //призраки
+            CreateWall(565, 360, 20, 80);
+            CreateWall(945, 360, 20, 80);
+            CreateWall(130, 130, 120, 20);
+            CreateWall(130, 160, 120, 20);
+            CreateWall(130, 130, 20, 40);
+            CreateWall(230, 130, 20, 40);
+            //верхний левый угол
+            CreateWall(130, 240, 120, 20);
+            CreateWall(1280, 130, 120, 20);
+            CreateWall(1280, 160, 120, 20);
+            CreateWall(1280, 130, 20, 40);
+            CreateWall(1380, 130, 20, 40);
+            //верхний правый угол
+            CreateWall(1280, 240, 120, 20);
+            CreateWall(310, 130, 385, 20);
+            CreateWall(310, 160, 385, 20); //верх лево
+            CreateWall(310, 130, 20, 40);
+            CreateWall(675, 130, 20, 40);
+            CreateWall(835, 130, 385, 20);
+            CreateWall(835, 160, 385, 20); //верх право
+            CreateWall(835, 130, 20, 40);
+            CreateWall(1200, 130, 20, 40);
+            CreateWall(310, 240, 20, 140);
+            CreateWall(485, 240, 20, 140);
+            CreateWall(310, 240, 180, 20);
+            CreateWall(310, 360, 180, 20);// лево
+            CreateWall(350, 280, 120, 20);
+            CreateWall(350, 320, 120, 20);
+            CreateWall(1200, 240, 20, 140);
+            CreateWall(1025, 240, 20, 140);
+            CreateWall(1025, 240, 180, 20);
+            CreateWall(1025, 360, 180, 20);// право
+            CreateWall(1065, 280, 120, 20);
+            CreateWall(1065, 320, 120, 20);
+            CreateWall(565, 240, 400, 20); //верх
+            CreateWall(755, 240, 20, 60);
+            CreateWall(565, 320, 130, 20);
+            CreateWall(835, 320, 130, 20);
+            CreateWall(565, 320, 20, 40);
+            CreateWall(675, 320, 20, 40);
+            CreateWall(835, 320, 20, 40);
+            CreateWall(945, 320, 20, 40);
+            CreateWall(310, 440, 195, 20);//ниже лева
+            CreateWall(310, 480, 195, 20);
+            CreateWall(310, 440, 20, 40);
+            CreateWall(485, 440, 20, 40);
+            CreateWall(1025, 440, 195, 20);//ниже права
+            CreateWall(1025, 480, 195, 20);
+            CreateWall(1025, 440, 20, 40);
+            CreateWall(1200, 440, 20, 40);
+            CreateWall(130, 560, 120, 20);//нижний левый угол
+            CreateWall(50, 640, 120, 20);
+            CreateWall(80, 675, 60, 20);
+            CreateWall(80, 715, 60, 20);
+            CreateWall(150, 640, 20, 120);
+            CreateWall(230, 560, 20, 135);
+            CreateWall(1280, 560, 120, 20);//нижний правый угол
+            CreateWall(1280, 560, 20, 135);
+            CreateWall(1360, 640, 120, 20);
+            CreateWall(1390, 675, 60, 20);
+            CreateWall(1390, 715, 60, 20);
+            CreateWall(1360, 640, 20, 120);
+            CreateWall(310, 675, 385, 20);//низ
+            CreateWall(310, 560, 270, 20);
+            CreateWall(310, 640, 195, 20);
+            CreateWall(310, 640, 20, 40);
+            CreateWall(485, 640, 20, 40);
+            CreateWall(755, 520, 20, 175);
+            CreateWall(565, 595, 130, 20);
+            CreateWall(565, 560, 20, 40);
+            CreateWall(675, 560, 20, 40);
+            CreateWall(565, 520, 130, 20);
+            CreateWall(565, 520, 20, 40);
+            CreateWall(675, 520, 20, 40);
+            CreateWall(835, 675, 385, 20);
+            CreateWall(950, 560, 270, 20);
+            CreateWall(1025, 640, 195, 20);
+            CreateWall(1025, 640, 20, 40);
+            CreateWall(1200, 640, 20, 40);
+            CreateWall(835, 595, 130, 20);
+            CreateWall(835, 560, 20, 40);
+            CreateWall(945, 560, 20, 40);
+            CreateWall(835, 520, 130, 20);
+            CreateWall(835, 520, 20, 40);
+            CreateWall(945, 520, 20, 40);
+        }
+        private void GameTimer_Tick(object sender, EventArgs e)
+        {
+            UpdatePlayerPosition();
+            CheckForPoints();
+            if (IsPacManCollidingWithGhost())
+            {
+                isGhostCollision = true;
+                StopGame();
+            }
+            if (score >= 243)
+            {
+                ShowWinForm();
+            }
+        }
+        private void CheckForPoints()
+        {
+            if (pointsCollected == null || pointsCollected.Length != Controls.OfType<PictureBox>().Count(c => c.Tag?.ToString() == "Point"))
+            {
+                pointsCollected = new bool[Controls.OfType<PictureBox>().Count(c => c.Tag?.ToString() == "Point")];
+            }
+            int index = 0;
+            foreach (Control control in Controls)
+            {
+                if (control is PictureBox && control.Tag?.ToString() == "Point")
+                {
+                    PictureBox point = (PictureBox)control;
+                    if (pacmanPictureBox.Bounds.IntersectsWith(point.Bounds) && !pointsCollected[index])
+                    {
+                        score++;
+                        scoreLabel.Text = "Score: " + score.ToString();
+                        point.Visible = false;
+                        pointsCollected[index] = true;
+                    }
+                    index++;
+                }
+            }
+        }
+        private void DelayTimer_Tick(object sender, EventArgs e)
+        {
+            // Найти стену по тегу
+            CreateWall(565, 440, 400, 20);
+            delayTimer.Stop(); // остановить таймер, чтобы стена не появлялась снова
+        }
+        private void InitializeGhosts()
+        {
+            PictureBox ghost1 = new PictureBox();
+            ghost1.Image = Properties.Resources.yellowGhost;
+            ghost1.SizeMode = PictureBoxSizeMode.StretchImage;
+            ghost1.BackColor = Color.Transparent;
+            ghost1.Left = ghost1StartX;
+            ghost1.Top = ghost1StartY;
+            ghost1.Width = 45;
+            ghost1.Height = 45;
+            ghosts.Add(ghost1);
+            this.Controls.Add(ghost1);
+            ghost1.BringToFront(); // Поместить призрака поверх всего
+            // Создание и добавление второго призрака
+            PictureBox ghost2 = new PictureBox();
+            ghost2.Image = Properties.Resources.pinkGhost;
+            ghost2.SizeMode = PictureBoxSizeMode.StretchImage;
+            ghost2.BackColor = Color.Transparent;
+            ghost2.Left = ghost2StartX;
+            ghost2.Top = ghost2StartY;
+            ghost2.Width = 45;
+            ghost2.Height = 45;
+            ghosts.Add(ghost2);
+            this.Controls.Add(ghost2);
+            ghost2.BringToFront(); // Поместить призрака поверх всего
+            // Создание и добавление третьего призрака
+            PictureBox ghost3 = new PictureBox();
+            ghost3.Image = Properties.Resources.redGhost;
+            ghost3.SizeMode = PictureBoxSizeMode.StretchImage;
+            ghost3.BackColor = Color.Transparent;
+            ghost3.Left = ghost3StartX;
+            ghost3.Top = ghost3StartY;
+            ghost3.Width = 45;
+            ghost3.Height = 45;
+            ghosts.Add(ghost3);
+            this.Controls.Add(ghost3);
+            ghost3.BringToFront(); // Поместить призрака поверх всего
+            // Создание и добавление четвертого призрака
+            PictureBox ghost4 = new PictureBox();
+            ghost4.Image = Properties.Resources.yellowGhost;
+            ghost4.SizeMode = PictureBoxSizeMode.StretchImage;
+            ghost4.BackColor = Color.Transparent;
+            ghost4.Left = ghost4StartX;
+            ghost4.Top = ghost4StartY;
+            ghost4.Width = 45;
+            ghost4.Height = 45;
+            ghosts.Add(ghost4);
+            this.Controls.Add(ghost4);
+            ghost4.BringToFront(); // Поместить призрака поверх всего
+            // Установка начальных направлений для призраков
+            ghostDirections.AddRange(new[] { new Point(0, 1), new Point(0, 1), new Point(0, 1), new Point(0, 1) })
+        }
+        private void GhostMoveTimer_Tick(object sender, EventArgs e)
+        {
+            MoveGhosts();
+        }
+        private void MoveGhosts()
+        {
+            // Перебираем всех призраков
+            for (int i = 0; i < ghosts.Count; i++)
+            {
+                PictureBox ghost = ghosts[i];
+                Point currentDirection = ghostDirections[i];
+                // Вычисляем следующую позицию призрака
+                int nextX = ghost.Left + (currentDirection.X * ghostSpeed);
+                int nextY = ghost.Top + (currentDirection.Y * ghostSpeed);
+                // Проверяем, не столкнется ли призрак со стеной
+                bool canMove = true;
+                foreach (Panel wall in walls)
+                {
+                    Rectangle ghostRect = new Rectangle(nextX, nextY, ghost.Width, ghost.Height);
+                    Rectangle wallRect = new Rectangle(wall.Left, wall.Top, wall.Width, wall.Height);
+                    if (ghostRect.IntersectsWith(wallRect))
+                    {
+                        canMove = false;
+                        break;
+                    }
+                }
+                // Если призрак может двигаться, обновляем его позицию
+                if (canMove)
+                {
+                    ghost.Left = nextX;
+                    ghost.Top = nextY;
+                }
+                else
+                {
+                    // Если призрак не может двигаться в текущем направлении, выбираем новое случайное направление, отличное от противоположного
+                    Point newDirection;
+                    do
+                    {
+                        newDirection = ghostPreviousDirections[RandomNumber(0, 3)];
+                    } while (newDirection.X == -currentDirection.X && newDirection.Y == -currentDirection.Y);
+                    ghostDirections[i] = newDirection;
+                }
+            }
+        }
+        private int RandomNumber(int min, int max)
+        {
+            Random random = new Random();
+            return random.Next(min, max + 1);
+        }
+        private void CreateWall(int x, int y, int width, int height)
+        {
+            Panel wall = new Panel();
+            wall.BackColor = Color.Blue; // Цвет стены
+            wall.Size = new Size(width, height); // Размер стены (ширина, высота)
+            wall.Location = new Point(x, y); // Положение стены на форме (x, y)
+            wall.Tag = "wall";
+            if (x == 565 && y == 440 && width == 400 && height == 20)
+            {
+                wall.Tag = "SpecialWall";
+            }
+            else
+            {
+                wall.Tag = "wall";
+            }
+
+            // Добавляем стену на форму
+            this.Controls.Add(wall);
+            walls.Add(wall);
+        }
+        private void KeysDown(object sender, KeyEventArgs e)
+        {
+            switch (e.KeyCode)
+            {
+                case Keys.Left:
+                    isMovingLeft = true;
+                    isMovingRight = isMovingUp = isMovingDown = false;
+                    break;
+                case Keys.Right:
+                    isMovingRight = true;
+                    isMovingLeft = isMovingUp = isMovingDown = false;
+                    break;
+                case Keys.Up:
+                    isMovingUp = true;
+                    isMovingLeft = isMovingRight = isMovingDown = false;
+                    break;
+                case Keys.Down:
+                    isMovingDown = true;
+                    isMovingLeft = isMovingRight = isMovingUp = false;
+                    break;
+            }
+        }
+        private void UpdatePlayerPosition()
+        {
+            int nextX = pacmanPictureBox.Left, nextY = pacmanPictureBox.Top;
+            if (isMovingLeft)
+            {
+                nextX -= playerSpeed;
+                currentPacmanImage = pacmanLeftImage;
+            }
+            else if (isMovingRight)
+            {
+                nextX += playerSpeed;
+                currentPacmanImage = pacmanRightImage;
+            }
+            else if (isMovingDown)
+            {
+                nextY += playerSpeed;
+                currentPacmanImage = pacmanDownImage;
+            }
+            else if (isMovingUp)
+            {
+                nextY -= playerSpeed;
+                currentPacmanImage = pacmanUpImage;
+            }
+            else
+            {
+                // Когда пакман не двигается, можно оставить последнее изображение
+                return;
+            }
+            foreach (Panel wall in walls)
+            {
+                Rectangle pacmanRect = new Rectangle(nextX, nextY, pacmanPictureBox.Width, pacmanPictureBox.Height);
+                Rectangle wallRect = new Rectangle(wall.Left, wall.Top, wall.Width, wall.Height);
+                if (pacmanRect.IntersectsWith(wallRect))
+                {
+                    // Если есть столкновение, отменяем движение в эту сторону
+                    if (isMovingLeft)
+                    {
+                        nextX = wall.Left + wall.Width;
+                    }
+                    else if (isMovingRight)
+                    {
+                        nextX = wall.Left - pacmanPictureBox.Width;
+                    }
+                    else if (isMovingDown)
+                    {
+                        nextY = wall.Top - pacmanPictureBox.Height;
+                    }
+                    else if (isMovingUp)
+                    {
+                        nextY = wall.Top + wall.Height;
+                    }
+                    break;
+                }
+            }
+            UpdatePacmanImage();
+            // Обновляем позицию Пакмана
+            pacmanPictureBox.Left = nextX;
+            pacmanPictureBox.Top = nextY;
+            // Обрабатываем выход за пределы экрана
+            if (pacmanPictureBox.Left < 50)
+            {
+                pacmanPictureBox.Left = 1430;
+            }
+            if (pacmanPictureBox.Left > 1430)
+            {
+                pacmanPictureBox.Left = 50;
+            }
+        }
+        private void UpdatePacmanImage()
+        {
+            // Проверяем, изменилось ли изображение
+            if (pacmanPictureBox.Image != currentPacmanImage)
+            {
+                // Присваиваем новое изображение
+                pacmanPictureBox.Image = currentPacmanImage;
+            }     
+        }
+        private void StopGame()
+        {
+            // Остановить таймер и отобразить сообщение об окончании игры
+            gameTimer.Stop();
+            gameOver = true;
+            ShowGameOverForm();
+        }
+        private bool IsPacManCollidingWithGhost()
+        {
+            // Получить координаты и размеры Пак-Мана
+            Rectangle pacmanRect = new Rectangle(Pacman.Location, new Size(Pacman.Width, Pacman.Height));
+            // Проверить столкновение с каждым призраком
+            foreach (PictureBox ghost in ghosts)
+            {
+                // Получить координаты и размеры текущего призрака
+                Rectangle ghostRect = new Rectangle(ghost.Location, new Size(ghost.Width, ghost.Height));
+
+                // Проверить, пересекаются ли прямоугольники Пак-Мана и призрака
+                if (pacmanRect.IntersectsWith(ghostRect))
+                {
+                    return true; // Вернуть true, если обнаружено столкновение
+                }
+            }
+            return false; // Вернуть false, если столкновений не найдено
+        }
+        private void ShowGameOverForm()
+        {
+            if (gameOver)
+            {
+                gameTimer.Stop();
+                // Создаем новую форму для заставки "Game Over"
+                gameOverForm = new Form();
+                gameOverForm.FormBorderStyle = FormBorderStyle.None;
+                gameOverForm.WindowState = FormWindowState.Maximized;
+                gameOverForm.BackColor = Color.Black;
+                // Создаем надпись "GAME OVER" с простым эффектом
+                Label gameOverLabel = new Label
+                {
+                    Text = "GAME OVER",
+                    Font = new Font("Arial", 100, FontStyle.Bold),
+                    ForeColor = Color.Red,
+                    AutoSize = true,
+                    TextAlign = System.Drawing.ContentAlignment.MiddleCenter,
+                    Size = new Size(gameOverForm.Width, gameOverForm.Height),
+                    Location = new Point(50, 200)
+                };
+                gameOverForm.Controls.Add(gameOverLabel);
+                PictureBox ghost1Picture = new PictureBox
+                {
+                    Image = Properties.Resources.yellowGhost, // Замените на нужную картинку первого призрака
+                    AutoSize = true,
+                    SizeMode = PictureBoxSizeMode.Zoom,
+                    Size = new Size(100, 100),
+                    Location = new Point(300, 400)
+                };
+                gameOverForm.Controls.Add(ghost1Picture);
+                PictureBox ghost2Picture = new PictureBox
+                {
+                    Image = Properties.Resources.redGhost, // Замените на нужную картинку второго призрака
+                    AutoSize = true,
+                    SizeMode = PictureBoxSizeMode.Zoom,
+                    Size = new Size(100, 100),
+                    Location = new Point(400, 400)
+                };
+                gameOverForm.Controls.Add(ghost2Picture);
+                PictureBox ghost3Picture = new PictureBox
+                {
+                    Image = Properties.Resources.yellowGhost, // Замените на нужную картинку третьего призрака
+                    AutoSize = true,
+                    SizeMode = PictureBoxSizeMode.Zoom,
+                    Size = new Size(100, 100),
+                    Location = new Point(500, 400)
+                };
+                gameOverForm.Controls.Add(ghost3Picture);
+                PictureBox ghost4Picture = new PictureBox
+                {
+                    Image = Properties.Resources.pinkGhost, // Замените на нужную картинку четвертого призрака
+                    AutoSize = true,
+                    SizeMode = PictureBoxSizeMode.Zoom,
+                    Size = new Size(100, 100),
+                    Location = new Point(600, 400)
+                };
+                gameOverForm.Controls.Add(ghost4Picture);
+                // Добавляем кнопки "Начать заново" и "Выйти"
+                Button restartButton = new Button
+                {
+                    Text = "Начать заново",
+                    Font = new Font("Arial", 24, FontStyle.Bold),
+                    ForeColor = Color.White,
+                    BackColor = Color.DarkGreen,
+                    Size = new Size(300, 80),
+                    Location = new Point((gameOverForm.Width - 30) * 4, gameOverForm.Height - 30)
+                };
+                restartButton.Click += RestartButton_Click;
+                gameOverForm.Controls.Add(restartButton);
+                Button exitButton = new Button
+                {
+                    Text = "Выйти",
+                    Font = new Font("Arial", 24, FontStyle.Bold),
+                    ForeColor = Color.White,
+                    BackColor = Color.DarkRed,
+                    Size = new Size(300, 80),
+                    Location = new Point((gameOverForm.Width - 30) * 4, (gameOverForm.Height - 80) * 2)
+                };
+                exitButton.Click += ExitButton_Click;
+                gameOverForm.Controls.Add(exitButton);
+                Button mainMenuButton = new Button
+                {
+                    Text = "Выйти в меню",
+                    Font = new Font("Arial", 24, FontStyle.Bold),
+                    ForeColor = Color.White,
+                    BackColor = Color.DarkBlue,
+                    Size = new Size(300, 80),
+                    Location = new Point((gameOverForm.Width - 30) * 4, (gameOverForm.Height - 80) * 3)
+                };
+                mainMenuButton.Click += MainMenuButton_Click;
+                gameOverForm.Controls.Add(mainMenuButton);
+                // Показываем форму "Game Over"
+                gameOverForm.ShowDialog();
+            }
+        }
+        private void ShowWinForm()
+        {
+            if (score >= 10)
+            {
+                gameTimer.Stop();
+                // Создаем новую форму для заставки "Win"
+                winForm = new Form();
+                winForm.FormBorderStyle = FormBorderStyle.None;
+                winForm.WindowState = FormWindowState.Maximized;
+                winForm.BackColor = Color.Black;
+                // Создаем надпись "YOU WIN" с простым эффектом
+                Label winLabel = new Label
+                {
+                    Text = "You Win!",
+                    Font = new Font("Arial", 100, FontStyle.Bold),
+                    ForeColor = Color.Green,
+                    AutoSize = true,
+                    TextAlign = System.Drawing.ContentAlignment.MiddleCenter,
+                    Size = new Size(winForm.Width, winForm.Height),
+                    Location = new Point(150, 200)
+                };
+                winForm.Controls.Add(winLabel);
+                PictureBox pacmanPicture = new PictureBox
+                {
+                    Image = Properties.Resources.right, // Замените на нужную картинку Пак-Мана
+                    AutoSize = true,
+                    SizeMode = PictureBoxSizeMode.Zoom,
+                    Size = new Size(300, 300),
+                    Location = new Point(300, 400)
+                };
+                winForm.Controls.Add(pacmanPicture);
+                // Добавляем кнопки "Начать заново" и "Выйти"
+                Button restartButton = new Button
+                {
+                    Text = "Начать заново",
+                    Font = new Font("Arial", 24, FontStyle.Bold),
+                    ForeColor = Color.White,
+                    BackColor = Color.DarkGreen,
+                    Size = new Size(300, 80),
+                    Location = new Point((winForm.Width - 30) * 4, winForm.Height - 30)
+                };
+                restartButton.Click += RestartButon_Click;
+                winForm.Controls.Add(restartButton);
+                Button exitButton = new Button
+                {
+                    Text = "Выйти",
+                    Font = new Font("Arial", 24, FontStyle.Bold),
+                    ForeColor = Color.White,
+                    BackColor = Color.DarkRed,
+                    Size = new Size(300, 80),
+                    Location = new Point((winForm.Width - 30) * 4, (winForm.Height - 80) * 2)
+                };
+                exitButton.Click += ExitButton_Click;
+                winForm.Controls.Add(exitButton);
+                Button mainMenuButton = new Button
+                {
+                    Text = "Выйти в меню",
+                    Font = new Font("Arial", 24, FontStyle.Bold),
+                    ForeColor = Color.White,
+                    BackColor = Color.DarkBlue,
+                    Size = new Size(300, 80),
+                    Location = new Point((winForm.Width - 30) * 4, (winForm.Height - 80) * 3)
+                };
+                mainMenuButton.Click += MainMenuButton_Click;
+                winForm.Controls.Add(mainMenuButton);
+                // Показываем форму "Win"
+                winForm.ShowDialog();
+            }
+        }
+        private void ShowMainMenu()
+        {
+            // Создаем новую форму для главного меню
+            mainMenuForm = new Form();
+            mainMenuForm.FormBorderStyle = FormBorderStyle.None;
+            mainMenuForm.WindowState = FormWindowState.Maximized;
+            mainMenuForm.BackColor = Color.Black;
+            // Создаем надпись "MAIN MENU" с простым эффектом
+            Label mainMenuLabel = new Label
+            {
+                Text = "Pacman Game",
+                Font = new Font("Arial", 100, FontStyle.Bold),
+                ForeColor = Color.White,
+                AutoSize = true,
+                TextAlign = System.Drawing.ContentAlignment.MiddleCenter,
+                Size = new Size(mainMenuForm.Width, mainMenuForm.Height),
+                Location = new Point(50, 200)
+            };
+            mainMenuForm.Controls.Add(mainMenuLabel);
+            // Добавляем картинки Пак-Мана и призраков
+            PictureBox pacmanPicture = new PictureBox
+            {
+                Image = Properties.Resources.right, // Замените на нужную картинку Пак-Мана
+                AutoSize = true,
+                SizeMode = PictureBoxSizeMode.Zoom,
+                Size = new Size(100, 100),
+                Location = new Point(200, 400)
+            };        
+            mainMenuForm.Controls.Add(pacmanPicture);
+            PictureBox ghost1Picture = new PictureBox
+            {
+                Image = Properties.Resources.yellowGhost, // Замените на нужную картинку первого призрака
+                AutoSize = true,
+                SizeMode = PictureBoxSizeMode.Zoom,
+                Size = new Size(100, 100),
+                Location = new Point(300, 400)
+            };
+            mainMenuForm.Controls.Add(ghost1Picture);
+            PictureBox ghost2Picture = new PictureBox
+            {
+                Image = Properties.Resources.redGhost, // Замените на нужную картинку второго призрака
+                AutoSize = true,
+                SizeMode = PictureBoxSizeMode.Zoom,
+                Size = new Size(100, 100),
+                Location = new Point(400, 400)
+            };
+            mainMenuForm.Controls.Add(ghost2Picture);
+            PictureBox ghost3Picture = new PictureBox
+            {
+                Image = Properties.Resources.yellowGhost, // Замените на нужную картинку третьего призрака
+                AutoSize = true,
+                SizeMode = PictureBoxSizeMode.Zoom,
+                Size = new Size(100, 100),
+                Location = new Point(500, 400)
+            };
+            mainMenuForm.Controls.Add(ghost3Picture);
+            PictureBox ghost4Picture = new PictureBox
+            {
+                Image = Properties.Resources.pinkGhost, // Замените на нужную картинку четвертого призрака
+                AutoSize = true,
+                SizeMode = PictureBoxSizeMode.Zoom,
+                Size = new Size(100, 100),
+                Location = new Point(600, 400)
+            };
+            mainMenuForm.Controls.Add(ghost4Picture);
+            // Добавляем кнопки "Начать игру" и "Выйти"
+            Button startGameButton = new Button
+            {
+                Text = "Начать игру",
+                Font = new Font("Arial", 24, FontStyle.Bold),
+                ForeColor = Color.White,
+                BackColor = Color.DarkGreen,
+                Size = new Size(300, 80),
+                Location = new Point((mainMenuForm.Width - 30) * 4, mainMenuForm.Height - 30)
+            };
+            startGameButton.Click += StartGameButton_Click;
+            mainMenuForm.Controls.Add(startGameButton);
+            Button exitButton = new Button
+            {
+                Text = "Выйти",
+                Font = new Font("Arial", 24, FontStyle.Bold),
+                ForeColor = Color.White,
+                BackColor = Color.DarkRed,
+                Size = new Size(300, 80),
+                Location = new Point((mainMenuForm.Width - 30) * 4, (mainMenuForm.Height - 80) * 2)
+            };
+            exitButton.Click += ExitButton_Click;
+            mainMenuForm.Controls.Add(exitButton);
+            // Показываем главное меню
+            mainMenuForm.ShowDialog();
+        }
+        private void StartGameButton_Click(object sender, EventArgs e)
+        {
+            // Закрываем главное меню и запускаем игру
+            mainMenuForm.Close();              
+        }      
+        private void RestartButton_Click(object sender, EventArgs e)
+        {
+            // Закрываем форму "Game Over" и перезапускаем игру
+           gameOverForm.Close();
+            ResetGame();
+            gameTimer.Start();
+        }
+        private void RestartButon_Click(object sender, EventArgs e)
+        {
+            // Закрываем форму "Game Over" и перезапускаем игру
+            winForm.Close();
+            ResetGame();
+            gameTimer.Start();
+        }
+        private void ExitButton_Click(object sender, EventArgs e)
+        {
+            // Закрываем форму "Game Over" и выходим из игры
+            System.Windows.Forms.Application.Exit();
+        }
+        private void MainMenuButton_Click(object sender, EventArgs e)
+        {
+            // Закрываем форму "Game Over" или "Win" и показываем главное меню
+            gameOverForm?.Close();
+            winForm?.Close();
+            ShowMainMenu();
+            ResetGame();
+            gameTimer.Start();
+        }
+        private void ResetGame()
+        {
+            // Сбросить скорость игрока
+            playerSpeed = 2;
+            // Сбросить флаг окончания игры
+            isGameOver = false;
+            // Установить начальное положение игрока
+            Pacman.Left = 742;
+            Pacman.Top = 695;
+           Pacman.Image = Properties.Resources.right;
+            // Сделать все поинты видимыми
+            foreach (Control control in Controls)
+            {
+                if (control is PictureBox && control.Tag?.ToString() == "Point")
+                {
+                    control.Visible = true;
+                }
+            }
+            // Сбросить счет
+            score = 0;
+            scoreLabel.Text = "Score: 0";
+            // Восстановить начальные позиции призраков
+            for (int i = 0; i < ghosts.Count; i++)
+            {
+                switch (i)
+                {
+                    case 0:
+                        ghosts[i].Location = new Point(ghost1StartX, ghost1StartY);
+                        ghostDirections[i] = new Point(0, 1); // Начальное направление вниз
+                        break;
+                    case 1:
+                        ghosts[i].Location = new Point(ghost2StartX, ghost2StartY);
+                        ghostDirections[i] = new Point(0, 1); // Начальное направление вниз
+                        break;
+                    case 2:
+                        ghosts[i].Location = new Point(ghost3StartX, ghost3StartY);
+                        ghostDirections[i] = new Point(0, 1); // Начальное направление вниз
+                        break;
+                    case 3:
+                        ghosts[i].Location = new Point(ghost4StartX, ghost4StartY);
+                        ghostDirections[i] = new Point(0, 1); // Начальное направление вниз
+                        break;
+                }
+            }
+            // Сделать все поинты видимыми
+            foreach (Control control in Controls)
+            {
+                if (control is PictureBox && control.Tag?.ToString() == "Point")
+                {
+                    control.Visible = true;
+                }
+            }
+            Array.Clear(pointsCollected, 0, pointsCollected.Length);
+            // Сделать все поинты видимыми и сбросить их состояние
+            foreach (Control control in Controls)
+            {
+                if (control is PictureBox && control.Tag?.ToString() == "Point")
+                {
+                    control.Visible = true;
+                    control.Tag = "Point"; // Сбросить состояние поинта
+                }
+            }
+            List<Panel> wallsToRemove = new List<Panel>();
+            foreach (Control control in Controls)
+            {
+                if (control is Panel && control.Tag?.ToString() == "SpecialWall")
+                {
+                    wallsToRemove.Add((Panel)control);
+                }
+            }
+            foreach (Panel wall in wallsToRemove)
+            {
+                Controls.Remove(wall);
+                walls.Remove(wall);
+            }
+            delayTimer.Start();
+            // Запустить таймер, чтобы стена появилась через секунду
+            gameTimer.Start(); // Запуск таймера игры
+        }
+    }
+}
